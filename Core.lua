@@ -64,14 +64,17 @@ local function IsLFM(l)
     return false
 end
 
--- Returns { clean, l } for an LFM message, or nil if it is not one.
+-- Returns clean, lowercased text for an LFM message, or nil if it is not one.
 function GG:Parse(msg)
     if type(msg) ~= "string" or msg == "" then return end
+    -- Skip ordinary chatter before building any strings; Clean only alters
+    -- text containing "|" or "{".
+    if not find(msg, "[Ll][Ff]") and not find(msg, "[|{]") then return end
     local clean = Clean(msg)
     local l = lower(clean)
     if not find(l, "lf", 1, true) then return end      -- cheap early-out
     if not IsLFM(l) then return end
-    return { clean = clean, l = l }
+    return clean, l
 end
 
 ---------------------------------------------------------------------------
@@ -87,8 +90,8 @@ end
 
 function GG:OnChat(event, msg, author, channelString, guid)
     if not self.db then return end
-    local info = self:Parse(msg)
-    if not info then return end
+    local clean, l = self:Parse(msg)
+    if not clean then return end
 
     local name = match(author or "", "^([^-]+)") or author
     if not name or name == "" then return end
@@ -112,17 +115,17 @@ function GG:OnChat(event, msg, author, channelString, guid)
         channel = gsub(channelString or "", "^%d+%.%s*", "")
     end
 
-    local isNew = (not old) or (old.clean ~= info.clean)
+    local isNew = (not old) or (old.clean ~= clean)
 
     e.class   = class
     e.time    = GetTime()
-    e.clean   = info.clean
-    e.l       = info.l
-    e.sortKey = info.l          -- lowercase message text, used for ordering
+    e.clean   = clean
+    e.l       = l               -- lowercase message text, used for ordering
     e.channel = channel
     self.entries[key] = e
 
     if isNew then
+        e.haystack = l .. " " .. key   -- search target, built once per text
         local kw = WatchMatch(e)
         if kw then
             Print(format("|Hplayer:%s|h[%s]|h: %s (watching \"%s\")",
@@ -157,9 +160,9 @@ function GG:Refresh() end
 -- Optional: hide LFM spam from the chat frames
 ---------------------------------------------------------------------------
 local function ChatFilter(self, event, msg, author)
-    if GG.db and GG.db.hide then
+    if GG.db and GG.db.hide and GG:Parse(msg) then
         local name = match(author or "", "^([^-]+)") or author
-        if name ~= UnitName("player") and GG:Parse(msg) then
+        if name ~= UnitName("player") then
             return true
         end
     end

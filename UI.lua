@@ -61,17 +61,20 @@ end
 -- View building / row updating
 ---------------------------------------------------------------------------
 local function SortByMessage(a, b)
-    if a.sortKey ~= b.sortKey then return a.sortKey < b.sortKey end
+    if a.l ~= b.l then return a.l < b.l end
     return a.key < b.key
 end
 
+GG.view = {}
+
 function GG:BuildView()
     local search = self.state.search
-    local view, total = {}, 0
+    local view, total = self.view, 0
+    wipe(view)                  -- reused: this runs twice a second
 
     for _, e in pairs(self.entries) do
         total = total + 1
-        if search == "" or find(e.sortKey .. " " .. lower(e.name), search, 1, true) then
+        if search == "" or find(e.haystack, search, 1, true) then
             view[#view + 1] = e
         end
     end
@@ -79,12 +82,11 @@ function GG:BuildView()
     -- Alphabetical by message text (ties broken by name) so rows keep
     -- their place instead of reshuffling every time someone reposts.
     table.sort(view, SortByMessage)
-    self.view = view
     self.total = total
 end
 
 function GG:UpdateRows()
-    local view = self.view or {}
+    local view = self.view
     FauxScrollFrame_Update(self.scroll, #view, NUM_ROWS, ROW_H)
     local offset = FauxScrollFrame_GetOffset(self.scroll)
     local now = GetTime()
@@ -110,6 +112,11 @@ function GG:UpdateRows()
             row:Hide()
         end
     end
+end
+
+-- Shared scroll callback, so scrolling doesn't create a closure per event.
+local function OnScrollUpdate()
+    GG:UpdateRows()
 end
 
 -- True while the mouse is resting on one of our rows.
@@ -240,7 +247,7 @@ function GG:CreateUI()
     sf:SetPoint("TOPLEFT", list, "TOPLEFT", 2, -4)
     sf:SetPoint("BOTTOMRIGHT", list, "BOTTOMRIGHT", -24, 4)
     sf:SetScript("OnVerticalScroll", function(self, offset)
-        FauxScrollFrame_OnVerticalScroll(self, offset, ROW_H, function() GG:UpdateRows() end)
+        FauxScrollFrame_OnVerticalScroll(self, offset, ROW_H, OnScrollUpdate)
     end)
     self.scroll = sf
 
