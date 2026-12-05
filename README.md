@@ -15,7 +15,7 @@ Trade chat moves fast, and the groups you actually want get buried under spam wi
 ## Features
 
 - **Live bulletin board** — every LFM message appears as an entry: class-colored poster name, time since posted, and the message on its own line (hover for the full text).
-- **Native look** — a standard game panel that docks next to the character, spellbook and other windows, and opens and closes with the Dungeon Finder.
+- **Native look** — a standard game panel that docks next to the character, spellbook and other windows, and can be opened from a side tab on the Dungeon Finder.
 - **Instant search** — filter the board by message text or player name as you type.
 - **One row per poster** — no duplicate spam; a repost just updates the existing entry.
 - **Click to whisper** — hover a row for channel and age details, click it to send a tell.
@@ -51,7 +51,7 @@ Open the board with `/gazette`. It only collects from the moment you log in, so 
 - **Search** — type in the search box to filter by message or player name.
 - **Whisper** — left-click a row to open a whisper to that player.
 - **Hover** — a tooltip shows the channel it was posted in and how old it is; the list freezes while you hover.
-- **Dungeon Finder** — opening it opens the board beside it. Press `Esc` to close.
+- **Dungeon Finder** — click the **Gazette** tab on its right side to open the board beside it. It closes with the finder, or press `Esc`.
 - **Clear board** — empties all current listings.
 
 > [!TIP]

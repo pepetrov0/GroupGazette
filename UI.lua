@@ -164,8 +164,8 @@ function GG:CreateUI()
     -- High pushable: other panels take the left slot, the board sits beside them.
     UIPanelWindows["GroupGazetteFrame"] = { area = "left", pushable = 5, whileDead = 1 }
 
-    f:SetScript("OnShow", function() GG.frozen = false GG:Refresh(true) end)
-    f:SetScript("OnHide", function() GG.frozen = false GG.withLFD = false end)
+    f:SetScript("OnShow", function() GroupGazetteLFDTab:SetChecked(1) GG.frozen = false GG:Refresh(true) end)
+    f:SetScript("OnHide", function() GroupGazetteLFDTab:SetChecked(nil) GG.frozen = false GG.withLFD = false end)
 
     -- Default (non-ElvUI) look
     f.portrait = f:CreateTexture(nil, "BACKGROUND")
@@ -312,15 +312,58 @@ function GG:CreateUI()
 end
 
 ---------------------------------------------------------------------------
--- Open and close together with the dungeon finder
+-- Side tab on the dungeon finder; only one of Gazette / Banner is docked at a time
 ---------------------------------------------------------------------------
-LFDParentFrame:HookScript("OnShow", function()
-    if GG.frame and GG.frame:IsShown() then return end
+local tab = CreateFrame("CheckButton", "GroupGazetteLFDTab", LFDParentFrame)
+tab:SetWidth(32)
+tab:SetHeight(32)
+if BannerLFDTab then    -- Banner loads first (alphabetical): sit below it
+    tab:SetPoint("TOPLEFT", BannerLFDTab, "BOTTOMLEFT", 0, -17)
+else
+    tab:SetPoint("TOPLEFT", LFDParentFrame, "TOPRIGHT", -2, -100)
+end
+local bg = tab:CreateTexture(nil, "BACKGROUND")
+bg:SetTexture("Interface\\SpellBook\\SpellBook-SkillLineTab")
+bg:SetWidth(64)
+bg:SetHeight(64)
+bg:SetPoint("TOPLEFT", tab, "TOPLEFT", -3, 11)
+tab:SetNormalTexture("Interface\\Icons\\INV_Misc_Note_01")
+tab:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
+tab:SetCheckedTexture("Interface\\Buttons\\CheckButtonHilight")
+tab:GetCheckedTexture():SetBlendMode("ADD")
+tab:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:SetText("Group Gazette")
+end)
+tab:SetScript("OnLeave", function() GameTooltip:Hide() end)
+tab:SetScript("OnClick", function()
+    PlaySound("igCharacterInfoTab")
+    if GG.frame and GG.frame:IsShown() then return HideUIPanel(GG.frame) end
     GG:CreateUI()
+    HideUIPanel(BannerFrame)
     ShowUIPanel(GG.frame)
     GG.withLFD = GG.frame:IsShown()
+    tab:SetChecked(GG.withLFD)
+end)
+
+LFDParentFrame:HookScript("OnShow", function(self)
+    if not self.sideTabs then -- once, shared with the other addon: make docked panels clear the tabs
+        self.sideTabs = true
+        self:SetAttribute("UIPanelLayout-width", (self:GetAttribute("UIPanelLayout-width") or self:GetWidth()) + 34)
+        UpdateUIPanelPositions(self)
+    end
+    -- skinned late so ElvUI is ready
+    if not tab.skinned and GG.db and GG.db.skin and ElvUI and tab.SetTemplate then
+        tab.skinned = true
+        bg:Hide()
+        tab:StyleButton(nil, true) -- flat hover/checked, like ElvUI's spellbook tabs
+        tab:SetTemplate("Default", true)
+        local t = tab:GetNormalTexture()
+        t:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        t:SetInside() -- same inset as ElvUI's spellbook tabs
+    end
 end)
 LFDParentFrame:HookScript("OnHide", function()
-    -- Only close a board the dungeon finder opened.
+    -- Only close a board opened from the dungeon finder.
     if GG.withLFD then HideUIPanel(GG.frame) end
 end)
