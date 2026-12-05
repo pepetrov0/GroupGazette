@@ -38,20 +38,32 @@ local function DoSkin()
     end
 
     -- Main window --------------------------------------------------------
-    f:SetBackdrop(nil)
-    if f.header then f.header:Hide() end
-    try(f.SetTemplate, f, "Transparent")
-    f.title:ClearAllPoints()
-    f.title:SetPoint("TOP", f, "TOP", 0, -10)
+    for _, t in ipairs(f.art) do t:Hide() end
+    f.portrait:Hide()
+    try(f.CreateBackdrop, f, "Transparent")
+    if f.backdrop then
+        -- cover only the visible part of the panel art
+        f.backdrop:ClearAllPoints()
+        f.backdrop:SetPoint("TOPLEFT", f, "TOPLEFT", 11, -12)
+        f.backdrop:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -32, 76)
+    end
 
     try(S.HandleCloseButton, S, f.close)
     f.close:ClearAllPoints()
-    f.close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -4, -4)
+    f.close:SetPoint("CENTER", f, "TOPRIGHT", -44, -25)     -- standard panel spot
+    f.title:ClearAllPoints()
+    f.title:SetPoint("TOP", f, "TOP", -10, -18)     -- centred on the backdrop
 
     -- Controls -----------------------------------------------------------
     try(S.HandleButton, S, f.clear)
     try(S.HandleEditBox, S, f.search)
     f.search:SetHeight(22)
+    -- No art border or portrait here, so the search row lines up with the list edges.
+    f.clear:ClearAllPoints()
+    f.clear:SetPoint("TOPRIGHT", f, "TOPRIGHT", -40, -43)
+    f.search:ClearAllPoints()
+    f.search:SetPoint("LEFT", f, "TOPLEFT", 21, -54)
+    f.search:SetPoint("RIGHT", f.clear, "LEFT", -6, 0)
 
     -- List area + scrollbar ----------------------------------------------
     f.list:SetBackdrop(nil)

@@ -3,7 +3,7 @@
 *One quiet board for every LFM message in chat.*
 
 ![WoW version](https://img.shields.io/badge/WoW-3.3.5a_WotLK-89502c?style=flat-square)
-![Version](https://img.shields.io/badge/version-1.0.3-33ff99?style=flat-square)
+![Version](https://img.shields.io/badge/version-1.1.0-33ff99?style=flat-square)
 ![ElvUI](https://img.shields.io/badge/ElvUI-optional_skin-5865f2?style=flat-square)
 
 [Features](#features) • [Installation](#installation) • [Usage](#usage) • [Commands](#commands)
@@ -14,7 +14,8 @@ Trade chat moves fast, and the groups you actually want get buried under spam wi
 
 ## Features
 
-- **Live bulletin board** — every LFM message appears as a row: time since posted, class-colored poster name, and the full message.
+- **Live bulletin board** — every LFM message appears as an entry: class-colored poster name, time since posted, and the message on its own line (hover for the full text).
+- **Native look** — a standard game panel that docks next to the character, spellbook and other windows, and opens and closes with the Dungeon Finder.
 - **Instant search** — filter the board by message text or player name as you type.
 - **One row per poster** — no duplicate spam; a repost just updates the existing entry.
 - **Click to whisper** — hover a row for channel and age details, click it to send a tell.
@@ -50,7 +51,7 @@ Open the board with `/gazette`. It only collects from the moment you log in, so 
 - **Search** — type in the search box to filter by message or player name.
 - **Whisper** — left-click a row to open a whisper to that player.
 - **Hover** — a tooltip shows the channel it was posted in and how old it is; the list freezes while you hover.
-- **Drag** the window anywhere; the position is saved between sessions. Press `Esc` to close.
+- **Dungeon Finder** — opening it opens the board beside it. Press `Esc` to close.
 - **Clear board** — empties all current listings.
 
 > [!TIP]
@@ -69,5 +70,4 @@ All options live under the `/gazette` (or `/groupgazette`) command:
 | `/gazette sound` | Toggle the alert sound for keyword hits |
 | `/gazette hide` | Toggle hiding LFM messages from chat frames |
 | `/gazette skin` | Toggle the ElvUI skin (needs `/reload`) |
-| `/gazette reset` | Reset the window position |
 | `/gazette help` | Show the command list |

@@ -2,7 +2,7 @@
 ## Title: Group Gazette
 ## Notes: A bulletin board that gathers every LFM message into one searchable list. Includes an optional ElvUI skin.
 ## Author: Petar Petrov
-## Version: 1.0.3
+## Version: 1.1.0
 ## SavedVariables: GroupGazetteDB
 ## OptionalDeps: ElvUI
 ## X-Category: Group

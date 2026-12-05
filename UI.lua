@@ -2,10 +2,10 @@ local addonName, GG = ...
 
 local lower, find, format = string.lower, string.find, string.format
 
-local ROW_H, NUM_ROWS = 20, 22
-local FRAME_W, FRAME_H = 860, 564
-local LIST_W = FRAME_W - 32
-local ROW_W = LIST_W - 32
+local ROW_H, NUM_ROWS = 40, 8
+local FRAME_W = 640             -- panel art is 384 wide, stretched in the middle
+local LIST_W = FRAME_W - 59     -- art margins: 19 left, 40 right
+local ROW_W = LIST_W - 30       -- leaves room for the scrollbar
 
 ---------------------------------------------------------------------------
 -- Helpers
@@ -24,13 +24,12 @@ local function NewButton(parent, text, w, h)
     return b
 end
 
-local function NewRowFS(parent, w, template)
-    local fs = parent:CreateFontString(nil, "OVERLAY", template or "GameFontHighlight")
+local function NewRowFS(parent, w, h, template)
+    local fs = parent:CreateFontString(nil, "OVERLAY", template)
     fs:SetJustifyH("LEFT")
     fs:SetJustifyV("MIDDLE")
-    fs:SetHeight(ROW_H)
     fs:SetWidth(w)
-    if fs.SetWordWrap then fs:SetWordWrap(false) end
+    fs:SetHeight(h)
     return fs
 end
 
@@ -141,7 +140,7 @@ function GG:Refresh(force)
     self:BuildView()
     self:UpdateRows()
     f.count:SetText(format("%d / %d groups", #self.view, self.total))
-    f.footer:SetText(format("Listings expire after %ds", self.db and self.db.expire or 60))
+    f.footer:SetText(format("Expire after %ds", self.db and self.db.expire or 60))
 end
 
 ---------------------------------------------------------------------------
@@ -151,65 +150,64 @@ end
 function GG:CreateUI()
     if self.frame then return end
 
+    -- Same shell as the character panel: its art and portrait, managed by
+    -- the UIPanel system so it docks next to the game's own windows.
     local f = CreateFrame("Frame", "GroupGazetteFrame", UIParent)
     f:SetWidth(FRAME_W)
-    f:SetHeight(FRAME_H)
-    f:SetFrameStrata("MEDIUM")
+    f:SetHeight(512)
     f:SetToplevel(true)
-    f:SetClampedToScreen(true)
-    f:SetMovable(true)
     f:EnableMouse(true)
-    f:RegisterForDrag("LeftButton")
+    f:SetHitRectInsets(0, 30, 0, 75)
+    f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 0, -104)
     f:Hide()
     self.frame = f
+    -- High pushable: other panels take the left slot, the board sits beside them.
+    UIPanelWindows["GroupGazetteFrame"] = { area = "left", pushable = 5, whileDead = 1 }
 
-    local pos = self.db and self.db.pos
-    if pos then
-        f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
-    else
-        f:SetPoint("CENTER")
-    end
-
-    f:SetScript("OnDragStart", function(self) self:StartMoving() end)
-    f:SetScript("OnDragStop", function(self)
-        self:StopMovingOrSizing()
-        local p, _, rp, x, y = self:GetPoint()
-        if GG.db then GG.db.pos = { p, rp, x, y } end
-    end)
     f:SetScript("OnShow", function() GG.frozen = false GG:Refresh(true) end)
-    f:SetScript("OnHide", function() GG.frozen = false end)
-    table.insert(UISpecialFrames, "GroupGazetteFrame")
+    f:SetScript("OnHide", function() GG.frozen = false GG.withLFD = false end)
 
     -- Default (non-ElvUI) look
-    f:SetBackdrop({
-        bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
-        edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
-        tile = true, tileSize = 32, edgeSize = 32,
-        insets = { left = 11, right = 12, top = 12, bottom = 11 },
-    })
+    f.portrait = f:CreateTexture(nil, "BACKGROUND")
+    f.portrait:SetWidth(60)
+    f.portrait:SetHeight(60)
+    f.portrait:SetPoint("TOPLEFT", f, "TOPLEFT", 7, -6)
+    SetPortraitToTexture(f.portrait, "Interface\\Icons\\INV_Misc_Note_01")
 
-    f.header = f:CreateTexture(nil, "ARTWORK")
-    f.header:SetTexture("Interface\\DialogFrame\\UI-DialogBox-Header")
-    f.header:SetWidth(300)
-    f.header:SetHeight(64)
-    f.header:SetPoint("TOP", f, "TOP", 0, 12)
+    f.art = {}
+    local function Art(name, w, point, x)
+        local t = f:CreateTexture(nil, "BORDER")
+        t:SetTexture("Interface\\PaperDollInfoFrame\\UI-Character-General-" .. name)
+        t:SetWidth(w)
+        t:SetHeight(256)
+        t:SetPoint(point, f, point, x or 0, 0)
+        f.art[#f.art + 1] = t
+        return t
+    end
+    Art("TopLeft", 256, "TOPLEFT")
+    Art("TopRight", 128, "TOPRIGHT")
+    Art("BottomLeft", 256, "BOTTOMLEFT")
+    Art("BottomRight", 128, "BOTTOMRIGHT")
+    -- Middle filler: the plain right half of each left piece, stretched.
+    Art("TopLeft", FRAME_W - 384, "TOPLEFT", 256):SetTexCoord(0.5, 1, 0, 1)
+    Art("BottomLeft", FRAME_W - 384, "BOTTOMLEFT", 256):SetTexCoord(0.5, 1, 0, 1)
 
     f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    f.title:SetPoint("TOP", f.header, "TOP", 0, -14)
+    f.title:SetPoint("TOP", f, "TOP", 6, -18)
     f.title:SetText("Group Gazette")
 
     f.close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
-    f.close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -6, -6)
+    f.close:SetPoint("CENTER", f, "TOPRIGHT", -46, -25)  -- seated in the art's corner notch
 
     ---------------------------------------------------------------- search row
-    f.searchLabel = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    f.searchLabel:SetPoint("TOPLEFT", f, "TOPLEFT", 20, -44)
-    f.searchLabel:SetText("Search:")
+    f.clear = NewButton(f, "Clear", 80, 22)
+    f.clear:SetPoint("TOPRIGHT", f, "TOPRIGHT", -46, -43)
+    f.clear:SetScript("OnClick", function() GG:Clear() end)
 
     local sb = CreateFrame("EditBox", "GroupGazetteSearch", f, "InputBoxTemplate")
-    sb:SetWidth(220)
     sb:SetHeight(20)
-    sb:SetPoint("LEFT", f.searchLabel, "RIGHT", 10, 0)
+    sb:SetPoint("LEFT", f, "TOPLEFT", 82, -54)      -- clear of the portrait
+    sb:SetPoint("RIGHT", f.clear, "LEFT", -6, 0)
     sb:SetAutoFocus(false)
     sb:SetMaxLetters(40)
     sb:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
@@ -220,16 +218,9 @@ function GG:CreateUI()
     end)
     f.search = sb
 
-    f.clear = NewButton(f, "Clear board", 100, 22)
-    f.clear:SetPoint("TOPRIGHT", f, "TOPRIGHT", -18, -40)
-    f.clear:SetScript("OnClick", function() GG:Clear() end)
-
-    f.count = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    f.count:SetPoint("RIGHT", f.clear, "LEFT", -12, 0)
-
     ---------------------------------------------------------------- list
     local list = CreateFrame("Frame", nil, f)
-    list:SetPoint("TOPLEFT", f, "TOPLEFT", 16, -72)
+    list:SetPoint("TOPLEFT", f, "TOPLEFT", 19, -73)
     list:SetWidth(LIST_W)
     list:SetHeight(NUM_ROWS * ROW_H + 8)
     list:SetBackdrop({
@@ -257,12 +248,7 @@ function GG:CreateUI()
     end
     list:SetScript("OnMouseWheel", OnWheel)
 
-    -- Columns: time since posted | poster | message
-    local AGE_X, AGE_W   = 4, 40
-    local NAME_X, NAME_W = 48, 112
-    local MSG_X          = 164
-    local MSG_W          = ROW_W - MSG_X - 4
-
+    -- Each entry: poster and age on top, full-width message below.
     self.rows = {}
     for i = 1, NUM_ROWS do
         local row = CreateFrame("Button", nil, list)
@@ -275,7 +261,7 @@ function GG:CreateUI()
         row:SetScript("OnMouseWheel", OnWheel)
 
         row.bg = row:CreateTexture(nil, "BACKGROUND")
-        row.bg:SetAllPoints()
+        row.bg:SetAllPoints()           -- same box as the hover highlight
         row.bg:SetTexture("Interface\\Buttons\\WHITE8X8")
         row.bg:SetVertexColor(1, 1, 1, 0)
 
@@ -283,15 +269,17 @@ function GG:CreateUI()
         row.hl = row:GetHighlightTexture()
         row.hl:SetVertexColor(1, 0.82, 0, 0.18)
 
-        row.age = NewRowFS(row, AGE_W)
-        row.age:SetPoint("LEFT", row, "LEFT", AGE_X, 0)
-        row.age:SetTextColor(0.6, 0.6, 0.6)
+        -- Both lines hang off the row's middle, so the padding stays symmetric
+        -- whatever the font size.
+        row.name = NewRowFS(row, ROW_W - 64, 12, "GameFontNormalSmall")
+        row.name:SetPoint("LEFT", row, "LEFT", 8, 8)
 
-        row.name = NewRowFS(row, NAME_W, "GameFontNormal")
-        row.name:SetPoint("LEFT", row, "LEFT", NAME_X, 0)
+        row.age = NewRowFS(row, 40, 12, "GameFontDisableSmall")
+        row.age:SetPoint("RIGHT", row, "RIGHT", -8, 8)
+        row.age:SetJustifyH("RIGHT")
 
-        row.msg = NewRowFS(row, MSG_W)
-        row.msg:SetPoint("LEFT", row, "LEFT", MSG_X, 0)
+        row.msg = NewRowFS(row, ROW_W - 16, 12, "GameFontHighlightSmall")
+        row.msg:SetPoint("LEFT", row, "LEFT", 8, -8)
 
         row:SetScript("OnClick", function(self)
             local e = self.entry
@@ -299,7 +287,7 @@ function GG:CreateUI()
         end)
         row:SetScript("OnEnter", function(self)
             GG.frozen = true
-            f.footer:SetText("|cffffd100Paused|r while hovering - updates resume when you move away")
+            f.footer:SetText("|cffffd100Paused|r while hovering")
             ShowTooltip(self)
         end)
         row:SetScript("OnLeave", function()
@@ -314,12 +302,25 @@ function GG:CreateUI()
     end
 
     ---------------------------------------------------------------- footer
-    f.footer = f:CreateFontString(nil, "OVERLAY", "GameFontDisable")
-    f.footer:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 22, 18)
+    f.footer = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    f.footer:SetPoint("TOPLEFT", list, "BOTTOMLEFT", 8, -11)
 
-    f.hint = f:CreateFontString(nil, "OVERLAY", "GameFontDisable")
-    f.hint:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -22, 18)
-    f.hint:SetText("Click an entry to whisper")
+    f.count = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    f.count:SetPoint("TOPRIGHT", list, "BOTTOMRIGHT", -8, -11)
 
     if self.ApplyElvUISkin then self:ApplyElvUISkin() end
 end
+
+---------------------------------------------------------------------------
+-- Open and close together with the dungeon finder
+---------------------------------------------------------------------------
+LFDParentFrame:HookScript("OnShow", function()
+    if GG.frame and GG.frame:IsShown() then return end
+    GG:CreateUI()
+    ShowUIPanel(GG.frame)
+    GG.withLFD = GG.frame:IsShown()
+end)
+LFDParentFrame:HookScript("OnHide", function()
+    -- Only close a board the dungeon finder opened.
+    if GG.withLFD then HideUIPanel(GG.frame) end
+end)

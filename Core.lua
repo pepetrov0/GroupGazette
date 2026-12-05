@@ -150,7 +150,7 @@ end
 
 function GG:Toggle()
     self:CreateUI()
-    if self.frame:IsShown() then self.frame:Hide() else self.frame:Show() end
+    if self.frame:IsShown() then HideUIPanel(self.frame) else ShowUIPanel(self.frame) end
 end
 
 -- Stub so Core can call it before UI.lua defines the real one.
@@ -220,7 +220,6 @@ local function Help()
     print("  |cffffff00/gazette sound|r - toggle the alert sound")
     print("  |cffffff00/gazette hide|r - toggle hiding LFM messages from chat")
     print("  |cffffff00/gazette skin|r - toggle the ElvUI skin (needs /reload)")
-    print("  |cffffff00/gazette reset|r - reset window position")
 end
 
 SLASH_GROUPGAZETTE1 = "/gazette"
@@ -275,13 +274,6 @@ SlashCmdList["GROUPGAZETTE"] = function(input)
     elseif cmd == "skin" then
         db.skin = not db.skin
         Print("ElvUI skin " .. OnOff(db.skin) .. " - type |cffffff00/reload|r to apply.")
-    elseif cmd == "reset" then
-        db.pos = nil
-        if GG.frame then
-            GG.frame:ClearAllPoints()
-            GG.frame:SetPoint("CENTER")
-        end
-        Print("window position reset.")
     else
         Help()
     end
