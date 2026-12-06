@@ -356,6 +356,8 @@ LFDParentFrame:HookScript("OnShow", function(self)
     if not tab.skinned and GG.db and GG.db.skin and ElvUI and tab.SetTemplate then
         tab.skinned = true
         bg:Hide()
+        local p, rel, rp, x, y = tab:GetPoint()
+        if rel == LFDParentFrame then tab:SetPoint(p, rel, rp, x - 1, y) end -- close the 1px gap to ElvUI's backdrop (Gazette follows Banner)
         tab:StyleButton(nil, true) -- flat hover/checked, like ElvUI's spellbook tabs
         tab:SetTemplate("Default", true)
         local t = tab:GetNormalTexture()
