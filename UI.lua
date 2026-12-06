@@ -95,15 +95,21 @@ function GG:UpdateRows()
         local e = view[i + offset]
         if e then
             row.entry = e
-            row.age:SetText(FormatAge(now - e.time))
+            -- like the mailbox: time left, green then red
+            local left = max(0, (self.db and self.db.expire or 60) - (now - e.time))
+            row.age:SetText(left >= 120 and format("%d min", ceil(left / 60)) or format("%d sec", ceil(left)))
+            local col = left > 30 and GREEN_FONT_COLOR or RED_FONT_COLOR
+            row.age:SetTextColor(col.r, col.g, col.b)
 
             local c = e.class and RAID_CLASS_COLORS[e.class]
-            if c then row.name:SetTextColor(c.r, c.g, c.b) else row.name:SetTextColor(1, 0.82, 0) end
+            if c then row.name:SetTextColor(c.r, c.g, c.b)
+            elseif self.vanilla then row.name:SetTextColor(0.8, 0.55, 0) -- darker gold, readable on parchment
+            else row.name:SetTextColor(1, 0.82, 0) end
             row.name:SetText(e.name)
 
             row.msg:SetText(e.clean)
 
-            row.bg:SetVertexColor(1, 1, 1, ((i + offset) % 2 == 0) and 0.06 or 0)
+            row.bg:SetVertexColor(1, 1, 1, (not self.vanilla and (i + offset) % 2 == 0) and 0.06 or 0)
             row:Show()
             if GameTooltip:IsOwned(row) then ShowTooltip(row) end
         else
@@ -189,15 +195,35 @@ function GG:CreateUI()
     Art("BottomLeft", 256, "BOTTOMLEFT")
     Art("BottomRight", 128, "BOTTOMRIGHT")
     -- Middle filler: the plain right half of each left piece, stretched.
-    Art("TopLeft", FRAME_W - 384, "TOPLEFT", 256):SetTexCoord(0.5, 1, 0, 1)
-    Art("BottomLeft", FRAME_W - 384, "BOTTOMLEFT", 256):SetTexCoord(0.5, 1, 0, 1)
+    -- Two tiles per side (not stretched): the first mirrored so it continues the left piece's edge, the second continues the mirror.
+    local half = (FRAME_W - 384) / 2
+    Art("TopLeft", half, "TOPLEFT", 256):SetTexCoord(1, 0.5, 0, 1)
+    Art("TopLeft", half, "TOPLEFT", 256 + half):SetTexCoord(0.5, 1, 0, 1)
+    Art("BottomLeft", half, "BOTTOMLEFT", 256):SetTexCoord(1, 0.5, 0, 1)
+    Art("BottomLeft", half, "BOTTOMLEFT", 256 + half):SetTexCoord(0.5, 1, 0, 1)
+
+    -- Vanilla look: the mail window's parchment art (as in Blizzard's MailFrame.xml); ElvUI keeps its template.
+    local vanilla = not (self.db and self.db.skin and type(ElvUI) == "table")
+    self.vanilla = vanilla
+    if vanilla then
+        for i, tex in ipairs({
+            "Interface\\ItemTextFrame\\UI-ItemText-TopLeft",
+            "Interface\\Spellbook\\UI-SpellbookPanel-TopRight",
+            "Interface\\ItemTextFrame\\UI-ItemText-BotLeft",
+            "Interface\\Spellbook\\UI-SpellbookPanel-BotRight",
+            "Interface\\ItemTextFrame\\UI-ItemText-TopLeft",
+            "Interface\\ItemTextFrame\\UI-ItemText-TopLeft",
+            "Interface\\ItemTextFrame\\UI-ItemText-BotLeft",
+            "Interface\\ItemTextFrame\\UI-ItemText-BotLeft",
+        }) do f.art[i]:SetTexture(tex) end
+    end
 
     f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     f.title:SetPoint("TOP", f, "TOP", 6, -18)
     f.title:SetText("Group Gazette")
 
     f.close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
-    f.close:SetPoint("CENTER", f, "TOPRIGHT", -46, -25)  -- seated in the art's corner notch
+    f.close:SetPoint("CENTER", f, "TOPRIGHT", -43, -25)  -- seated in the art's corner notch
 
     ---------------------------------------------------------------- search row
     f.clear = NewButton(f, "Clear", 80, 22)
@@ -231,6 +257,7 @@ function GG:CreateUI()
     })
     list:SetBackdropColor(0, 0, 0, 0.55)
     list:SetBackdropBorderColor(0.6, 0.6, 0.6, 1)
+    if vanilla then list:SetBackdrop(nil) end -- the parchment is the background
     list:EnableMouseWheel(true)
     f.list = list
 
@@ -268,13 +295,22 @@ function GG:CreateUI()
         row:SetHighlightTexture("Interface\\Buttons\\WHITE8X8")
         row.hl = row:GetHighlightTexture()
         row.hl:SetVertexColor(1, 0.82, 0, 0.18)
+        if vanilla then -- mailbox: quest-title highlight and a thin rule under each entry
+            row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+            row.hl = row:GetHighlightTexture()
+            row.rule = row:CreateTexture(nil, "ARTWORK")
+            row.rule:SetTexture(0.35, 0.2, 0.05, 0.4)
+            row.rule:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", 0, 0)
+            row.rule:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", 0, 0)
+            row.rule:SetHeight(1)
+        end
 
         -- Both lines hang off the row's middle, so the padding stays symmetric
         -- whatever the font size.
-        row.name = NewRowFS(row, ROW_W - 64, 12, "GameFontNormalSmall")
+        row.name = NewRowFS(row, ROW_W - 74, 12, "GameFontNormalSmall")
         row.name:SetPoint("LEFT", row, "LEFT", 8, 8)
 
-        row.age = NewRowFS(row, 40, 12, "GameFontDisableSmall")
+        row.age = NewRowFS(row, 50, 12, "GameFontDisableSmall")
         row.age:SetPoint("RIGHT", row, "RIGHT", -8, 8)
         row.age:SetJustifyH("RIGHT")
 
