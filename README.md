@@ -71,3 +71,7 @@ All options live under the `/gazette` (or `/groupgazette`) command:
 | `/gazette hide` | Toggle hiding LFM messages from chat frames |
 | `/gazette skin` | Toggle the ElvUI skin (needs `/reload`) |
 | `/gazette help` | Show the command list |
+
+## License
+
+[MIT](LICENSE)
