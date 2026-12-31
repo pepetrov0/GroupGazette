@@ -149,6 +149,23 @@ function GG:Refresh(force)
     f.footer:SetText(format("Expire after %ds", self.db and self.db.expire or 60))
 end
 
+-- 3.3.5 can leave children beneath their parent: take the leader's strata and level (one up
+-- if it is the parent) and restack them all. leader == frame restacks in place.
+local function Follow(frame, leader)
+    local function Place(f, strata, level)
+        local old, children, offsets = f:GetFrameLevel(), { f:GetChildren() }, {}
+        for i, child in ipairs(children) do -- read before moving anything
+            offsets[i] = child:GetFrameLevel() - old
+            -- backdrops (ElvUI's, or marked .below) belong underneath
+            if child ~= f.backdrop and not child.below then offsets[i] = math.max(offsets[i], 1) end
+        end
+        f:SetFrameStrata(strata)
+        f:SetFrameLevel(level)
+        for i, child in ipairs(children) do Place(child, strata, math.max(level + offsets[i], 0)) end
+    end
+    Place(frame, leader:GetFrameStrata(), leader:GetFrameLevel() + (frame:GetParent() == leader and 1 or 0))
+end
+
 ---------------------------------------------------------------------------
 -- Frame construction (built lazily the first time the board is opened,
 -- which also guarantees ElvUI is fully initialised before we skin it)
@@ -345,6 +362,7 @@ function GG:CreateUI()
     f.count:SetPoint("TOPRIGHT", list, "BOTTOMRIGHT", -8, -11)
 
     if self.ApplyElvUISkin then self:ApplyElvUISkin() end
+    f:HookScript("OnShow", function(self) Follow(self, LFDParentFrame) end)
 end
 
 ---------------------------------------------------------------------------
